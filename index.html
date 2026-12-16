@@ -1,0 +1,718 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Piano Practice</title>
+<style>
+  :root {
+    --bg: #fff8ec; --ink: #261f33; --pink: #f25a8c; --purple: #8c61d9; --teal: #26a6a6;
+    --orange: #fa9433; --good: #33b85a; --bad: #eb4d40; --gray: #8a8594; --card: #fff;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
+    font-family: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, sans-serif;
+    -webkit-user-select: none; user-select: none; overscroll-behavior: none; }
+  #app { min-height: 100%; padding: 20px 28px 28px; display: flex; flex-direction: column; gap: 16px; }
+  h1 { font-size: 44px; margin: 0; font-weight: 900; }
+  h2 { font-size: 30px; margin: 0; font-weight: 800; }
+  h3 { font-size: 24px; margin: 0 0 10px; font-weight: 800; }
+  .row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .spacer { flex: 1; }
+  .muted { color: var(--gray); }
+  button { font-family: inherit; cursor: pointer; border: none; }
+  .big { font-size: 26px; font-weight: 800; color: #fff; padding: 16px 28px; min-height: 64px;
+    border-radius: 20px; background: var(--pink); }
+  .big:active { transform: scale(.96); }
+  .link { background: none; font-size: 22px; font-weight: 700; color: var(--pink); padding: 10px 6px; }
+  .chip { font-size: 20px; font-weight: 700; padding: 12px 18px; border-radius: 999px; background: #fff;
+    color: var(--ink); border: 2px solid var(--purple); }
+  .chip.on { background: var(--purple); color: #fff; }
+  .pill { display: inline-flex; align-items: center; gap: 8px; background: #fff; border-radius: 999px;
+    padding: 8px 14px; font-size: 17px; font-weight: 700; border: 2px solid var(--orange); }
+  .pill.ok { border-color: var(--good); }
+  .dot { width: 14px; height: 14px; border-radius: 50%; background: var(--orange); }
+  .pill.ok .dot { background: var(--good); }
+  .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; min-height: 320px; }
+  .tile { border-radius: 32px; color: #fff; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 14px; padding: 20px; box-shadow: 0 8px 20px rgba(0,0,0,.12); }
+  .tile .icon { font-size: 76px; }
+  .tile .t { font-size: 32px; font-weight: 900; text-align: center; }
+  .tile .s { font-size: 20px; font-weight: 600; opacity: .9; }
+  .badge { background: #fff; border-radius: 20px; padding: 10px 20px; display: flex; gap: 22px; text-align: center; }
+  .badge b { font-size: 34px; display: block; } .badge span { font-size: 15px; color: var(--gray); }
+  .lock { width: 56px; height: 56px; position: relative; border-radius: 50%; background: #fff;
+    display: flex; align-items: center; justify-content: center; font-size: 22px; touch-action: none; }
+  .lock svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+  .card { background: var(--card); border-radius: 24px; padding: 18px 20px; display: flex; align-items: center; gap: 18px; }
+  .card.running { background: #fff7d6; outline: 3px solid var(--orange); }
+  .check { font-size: 50px; background: none; width: 64px; }
+  .piece { font-size: 27px; font-weight: 800; }
+  .done .piece { text-decoration: line-through; text-decoration-color: var(--good); }
+  .cue { font-size: 20px; font-weight: 700; color: var(--purple); }
+  .timer { font: 700 30px ui-monospace, Menlo, monospace; text-align: center; }
+  .play { width: 72px; height: 72px; border-radius: 50%; background: var(--pink); color: #fff; font-size: 28px; }
+  .running .play { background: var(--orange); }
+  .staff { background: #fff; border-radius: 24px; width: 100%; height: clamp(200px, 36vh, 360px); display: block; }
+  .feedback { height: 44px; font-size: 30px; font-weight: 900; text-align: center; }
+  .progress { height: 12px; background: #e9e2f5; border-radius: 6px; overflow: hidden; }
+  .progress > div { height: 100%; background: var(--purple); transition: width .2s; }
+  .kbd { position: relative; height: clamp(130px, 22vh, 180px); width: 100%; touch-action: none; }
+  .key { position: absolute; top: 0; border: 1px solid rgba(0,0,0,.35); border-radius: 0 0 8px 8px;
+    display: flex; align-items: flex-end; justify-content: center; padding-bottom: 8px; font-size: 13px;
+    font-weight: 700; color: var(--gray); }
+  .key.w { background: #fff; height: 100%; z-index: 1; }
+  .key.b { background: var(--ink); height: 60%; z-index: 2; border-radius: 0 0 5px 5px; }
+  .key.down.w { background: #8fd3d3; } .key.down.b { background: var(--teal); }
+  .key.hint { background: #c9b4f0 !important; } .key.good { background: var(--good) !important; }
+  .letters { display: flex; gap: 14px; justify-content: center; }
+  .letters .big { background: var(--purple); width: 92px; font-size: 38px; }
+  .chord { font-size: 150px; font-weight: 900; line-height: 1; }
+  .beats { display: flex; gap: 18px; justify-content: center; }
+  .beats div { width: 30px; height: 30px; border-radius: 50%; background: #ddd; }
+  .stars { font-size: 70px; letter-spacing: 8px; }
+  .center { text-align: center; }
+  /* parent area */
+  .form { background: #fff; border-radius: 18px; padding: 16px 20px; }
+  .form table { width: 100%; border-collapse: collapse; font-size: 18px; }
+  .form td, .form th { padding: 8px 6px; border-bottom: 1px solid #eee; text-align: left; }
+  .form input { font: inherit; font-size: 18px; width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 8px;
+    -webkit-user-select: text; user-select: text; }
+  .small { font-size: 18px; padding: 8px 14px; border-radius: 10px; background: #eee; color: var(--ink); font-weight: 700; }
+  .bars { display: flex; align-items: flex-end; gap: 12px; height: 140px; }
+  .bars div { flex: 1; text-align: center; font-size: 14px; }
+  .bars i { display: block; background: var(--pink); border-radius: 4px; margin: 4px 0; }
+  .banner { background: #fff3e0; border: 2px solid var(--orange); border-radius: 16px; padding: 12px 16px; font-size: 18px; }
+  @media (max-width: 900px) { .tiles { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+"use strict";
+
+/* ============================ Music theory ============================ */
+const PC = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+const LETTERS = ["C","D","E","F","G","A","B"];
+const SEMI = [0,2,4,5,7,9,11];
+const noteName = m => PC[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1);
+const isBlack = m => [1,3,6,8,10].includes(((m % 12) + 12) % 12);
+
+// Natural note: letter index 0-6 + octave. diatonic = octave*7 + letter.
+const sn = (letter, octave) => {
+  const li = LETTERS.indexOf(letter);
+  return { letter, octave, li, midi: (octave + 1) * 12 + SEMI[li], diatonic: octave * 7 + li, label: letter + octave };
+};
+const snRange = (a, b) => { const out = []; for (let d = a.diatonic; d <= b.diatonic; d++) out.push(sn(LETTERS[d % 7], Math.floor(d / 7))); return out; };
+const CLEF_BOTTOM = { treble: 30, bass: 18 }; // E4, G2
+
+const POSITIONS = {
+  "C Position":        { rh: snRange(sn("C",4), sn("G",4)), lh: snRange(sn("C",3), sn("G",3)) },
+  "Middle C Position": { rh: snRange(sn("C",4), sn("G",4)), lh: snRange(sn("F",3), sn("C",4)) },
+  "G Position":        { rh: snRange(sn("G",4), sn("D",5)), lh: snRange(sn("G",3), sn("D",4)) },
+};
+function readingPool(pos, hand) {
+  const p = POSITIONS[pos];
+  const rh = p.rh.map(n => ({ note: n, clef: "treble", key: n.label + "-treble" }));
+  const lh = p.lh.map(n => ({ note: n, clef: "bass", key: n.label + "-bass" }));
+  return hand === "Right hand" ? rh : hand === "Left hand" ? lh : rh.concat(lh);
+}
+
+// Chords: hint shape (MIDI) + accepted pitch-class sets (any inversion counts).
+const ch = (symbol, roman, shape, accepted) => ({ symbol, roman, shape, accepted });
+const KEYS = {
+  "Key of C": {
+    I: ch("C","I",[48,52,55],[[0,4,7]]),
+    IV: ch("F","IV",[48,53,57],[[5,9,0]]),
+    V: ch("G","V",[47,50,55],[[7,11,2]]),
+    V7: ch("G7","V7",[47,53,55],[[11,5,7],[7,11,2,5]]),
+    tip: null,
+  },
+  "Key of G": {
+    // Teacher's shape D–G–B (5-2-1); she also wrote I as G + D.
+    I: ch("G","I",[50,55,59],[[7,11,2],[7,2]]),
+    IV: ch("C","IV",[48,52,55],[[0,4,7]]),
+    V: ch("D","V",[50,54,57],[[2,6,9]]),
+    V7: ch("D7","V7",[42,48,50],[[6,0,2],[2,6,9,0]]),
+    tip: "Key of G has F# — use the black key!",
+  },
+};
+const keyChords = k => [KEYS[k].I, KEYS[k].IV, KEYS[k].V, KEYS[k].V7];
+function chordMatches(chord, notes) {
+  const pcs = [...new Set([...notes].map(n => ((n % 12) + 12) % 12))].sort((a,b)=>a-b).join(",");
+  return chord.accepted.some(s => [...s].sort((a,b)=>a-b).join(",") === pcs);
+}
+const DRILLS = {
+  "Find the chord": null,
+  "I – V – I": k => [KEYS[k].I, KEYS[k].V, KEYS[k].I],
+  "I – V7 – I": k => [KEYS[k].I, KEYS[k].V7, KEYS[k].I],
+  "I – IV – V – I": k => [KEYS[k].I, KEYS[k].IV, KEYS[k].V, KEYS[k].I],
+  "I – IV – V7 – I": k => [KEYS[k].I, KEYS[k].IV, KEYS[k].V7, KEYS[k].I],
+};
+
+const median = a => { if (!a.length) return null; const s = [...a].sort((x,y)=>x-y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m-1] + s[m]) / 2; };
+const starsFor = acc => acc >= 0.9 ? 3 : acc >= 0.75 ? 2 : 1;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+
+/* ============================ Storage ============================ */
+const uid = () => Math.random().toString(36).slice(2, 10);
+const A = (book, pages, piece, cue, minutes = 5) => ({ id: uid(), book, pages, piece, cue, minutes });
+const STARTER = () => [
+  A("My First Christmas Piano Music", "pp. 18–19", "O Come, All Ye Faithful", "NEW (Dec 15) · Notes slow · watch circled notes"),
+  A("Prep Course Lesson Book B", "p. 24", "Where Did You Get That Hat?", "Wait on the rests · f, mf, p"),
+  A("Prep Course Lesson Book B", "after p. 24", "Growing Up!", "Say note names as you play → then words → then LH chords · legato, 3/4"),
+  A("Prep Course Technic Book B", "p. 14", "All-Star Warm-Up & Cool-Down", "All five fingers · Warm-Up p→f, Cool-Down f→p"),
+  A("Prep Course Technic Book B", "p. 15", "Hop-Scotch", "Start slowly · 2nd time both hands 8va", 3),
+  A("My First Piano Sheet Music", "p. 30", "Shoo, Fly", "LH chords C · G · G7 · check the circled eighth notes"),
+  A("My First Piano Sheet Music", "p. 31", "Jingle Bells", "LH chords C · F · G · watch the eighth-note pairs"),
+  A("My First Christmas Piano Music", "pp. 16–17", "Up on the Housetop", "Key of G — F# is a black key · chords G · C · D"),
+];
+const STORE_KEY = "piano-practice-v1";
+let data = (() => {
+  try { const d = JSON.parse(localStorage.getItem(STORE_KEY)); if (d && d.assignments) return d; } catch (e) {}
+  return { name: "Pianist", assignments: STARTER(), logs: {}, noteStats: {}, chordStats: {}, sessions: [], totalStars: 0 };
+})();
+const save = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify(data)); } catch (e) {} };
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+
+const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+const today = () => (data.logs[dayKey()] ||= { seconds: {}, done: [] });
+const isComplete = log => !!log && data.assignments.length > 0 && data.assignments.every(a => log.done.includes(a.id));
+function streak() {
+  let d = new Date(), n = 0;
+  if (!isComplete(data.logs[dayKey(d)])) d.setDate(d.getDate() - 1);
+  while (isComplete(data.logs[dayKey(d)])) { n++; d.setDate(d.getDate() - 1); }
+  return n;
+}
+function recordStat(table, key, ok, time) {
+  const s = (data[table][key] ||= { attempts: 0, correct: 0, times: [] });
+  s.attempts++;
+  if (ok) { s.correct++; if (time != null) { s.times.push(time); if (s.times.length > 30) s.times.splice(0, s.times.length - 30); } }
+  save();
+}
+function addSession(kind, detail, accuracy, medianTime) {
+  const stars = starsFor(accuracy);
+  data.sessions.unshift({ date: Date.now(), kind, detail, accuracy, medianTime, stars });
+  data.sessions = data.sessions.slice(0, 300);
+  data.totalStars += stars;
+  save();
+}
+
+/* ============================ Sound (screen piano + metronome) ============================ */
+let ctx = null;
+function audio() {
+  if (!ctx) { const C = window.AudioContext || window.webkitAudioContext; if (C) ctx = new C(); }
+  if (ctx && ctx.state === "suspended") ctx.resume();
+  return ctx;
+}
+const voices = {};
+function soundOn(m) {
+  const c = audio(); if (!c) return;
+  soundOff(m);
+  const f = 440 * Math.pow(2, (m - 69) / 12), t = c.currentTime;
+  const g = c.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.35, t + 0.01);
+  g.gain.exponentialRampToValueAtTime(0.12, t + 0.4); g.gain.exponentialRampToValueAtTime(0.001, t + 3);
+  const o1 = c.createOscillator(); o1.type = "triangle"; o1.frequency.value = f;
+  const o2 = c.createOscillator(); o2.type = "sine"; o2.frequency.value = f * 2;
+  const g2 = c.createGain(); g2.gain.value = 0.25;
+  o1.connect(g); o2.connect(g2).connect(g); g.connect(c.destination);
+  o1.start(t); o2.start(t); o1.stop(t + 3); o2.stop(t + 3);
+  voices[m] = { g, o1, o2 };
+}
+function soundOff(m) {
+  const v = voices[m], c = ctx; if (!v || !c) return;
+  const t = c.currentTime;
+  v.g.gain.cancelScheduledValues(t); v.g.gain.setValueAtTime(v.g.gain.value, t); v.g.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
+  v.o1.stop(t + 0.3); v.o2.stop(t + 0.3); delete voices[m];
+}
+function click(accent) {
+  const c = audio(); if (!c) return;
+  const t = c.currentTime, o = c.createOscillator(), g = c.createGain();
+  o.frequency.value = accent ? 1600 : 1000; o.type = "square";
+  g.gain.setValueAtTime(accent ? 0.3 : 0.15, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.06);
+  o.connect(g).connect(c.destination); o.start(t); o.stop(t + 0.07);
+}
+
+/* ============================ Note input (USB MIDI + screen) ============================ */
+const input = { held: new Set(), onOn: null, onOff: null, midiNames: [], midiError: null };
+function noteDown(n, fromScreen) {
+  if (fromScreen) soundOn(n);
+  input.held.add(n); paintKeys();
+  if (input.onOn) input.onOn(n);
+}
+function noteUp(n, fromScreen) {
+  if (fromScreen) soundOff(n);
+  input.held.delete(n); paintKeys();
+  if (input.onOff) input.onOff(n);
+}
+function setupMIDI() {
+  if (!navigator.requestMIDIAccess) { input.midiError = "This browser can't read a USB keyboard. Open the page in Web MIDI Browser."; refreshPill(); return; }
+  navigator.requestMIDIAccess({ sysex: false }).then(access => {
+    const hook = () => {
+      const names = [];
+      access.inputs.forEach(inp => {
+        if (/network/i.test(inp.name || "")) return;
+        if (inp.state === "connected") names.push(inp.name || "MIDI keyboard");
+        inp.onmidimessage = e => {
+          const [st, note, vel] = e.data, cmd = st & 0xf0;
+          if (cmd === 0x90 && vel > 0) noteDown(note, false);
+          else if (cmd === 0x80 || (cmd === 0x90 && vel === 0)) noteUp(note, false);
+        };
+      });
+      input.midiNames = names; refreshPill();
+    };
+    access.onstatechange = hook; hook();
+  }, err => { input.midiError = "Keyboard access was blocked (" + err + ")."; refreshPill(); });
+}
+function pillHTML() {
+  const ok = input.midiNames.length > 0;
+  const txt = ok ? "Keyboard connected: " + esc(input.midiNames.join(", ")) : "No keyboard — use the screen piano";
+  return `<span class="pill ${ok ? "ok" : ""}" data-pill><span class="dot"></span>${txt}</span>`;
+}
+function refreshPill() { document.querySelectorAll("[data-pill]").forEach(p => p.outerHTML = pillHTML()); }
+
+/* ============================ On-screen keyboard ============================ */
+let kbdState = { marks: {} };
+function keyboardHTML(low, high, labels) {
+  const whites = []; for (let m = low; m <= high; m++) if (!isBlack(m)) whites.push(m);
+  const w = 100 / whites.length; let h = "";
+  whites.forEach((m, i) => {
+    h += `<div class="key w" data-note="${m}" style="left:${i*w}%;width:calc(${w}% - 2px)">${labels ? noteName(m) : ""}</div>`;
+    if (m + 1 <= high && isBlack(m + 1)) h += `<div class="key b" data-note="${m+1}" style="left:${(i+1)*w - w*0.3}%;width:${w*0.6}%"></div>`;
+  });
+  return `<div class="kbd" data-kbd>${h}</div>`;
+}
+function wireKeyboard() {
+  const kbd = document.querySelector("[data-kbd]"); if (!kbd) return;
+  const active = new Map(); // pointerId -> note
+  const press = (e) => {
+    e.preventDefault();
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    const k = el && el.closest(".key"); const n = k ? +k.dataset.note : null;
+    const prev = active.get(e.pointerId);
+    if (prev === n) return;
+    if (prev != null) noteUp(prev, true);
+    if (n != null) { active.set(e.pointerId, n); noteDown(n, true); } else active.delete(e.pointerId);
+  };
+  const release = (e) => { const n = active.get(e.pointerId); if (n != null) { noteUp(n, true); active.delete(e.pointerId); } };
+  kbd.addEventListener("pointerdown", e => { try { kbd.setPointerCapture(e.pointerId); } catch (err) {} press(e); });
+  kbd.addEventListener("pointermove", e => { if (active.has(e.pointerId)) press(e); });
+  ["pointerup","pointercancel","lostpointercapture"].forEach(t => kbd.addEventListener(t, release));
+  paintKeys();
+}
+function paintKeys() {
+  document.querySelectorAll(".key").forEach(k => {
+    const n = +k.dataset.note;
+    k.classList.toggle("down", input.held.has(n));
+    k.classList.toggle("hint", kbdState.marks[n] === "hint");
+    k.classList.toggle("good", kbdState.marks[n] === "good");
+  });
+}
+
+/* ============================ Grand staff (SVG) ============================ */
+function staffSVG(target, color, reveal) {
+  const W = 700, H = 360, s = 18, left = 60, right = 640;
+  const trebleBottom = H/2 - 2.4*s, bassTop = H/2 + 2.4*s, bassBottom = bassTop + 4*s;
+  const y = (clef, pos) => (clef === "treble" ? trebleBottom : bassBottom) - pos * s / 2;
+  let g = "";
+  for (const clef of ["treble","bass"]) for (let i = 0; i < 5; i++) {
+    const yy = y(clef, i*2); g += `<line x1="${left}" y1="${yy}" x2="${right}" y2="${yy}" stroke="#261f33" stroke-width="2"/>`;
+  }
+  g += `<line x1="${left}" y1="${y("treble",8)}" x2="${left}" y2="${y("bass",0)}" stroke="#261f33" stroke-width="3"/>`;
+  g += `<line x1="${right}" y1="${y("treble",8)}" x2="${right}" y2="${y("bass",0)}" stroke="#261f33" stroke-width="2"/>`;
+  g += `<text x="${left+30}" y="${y("treble",2) + 0.25*s}" font-size="${s*7.2}" text-anchor="middle" dominant-baseline="middle" fill="#261f33">&#x1D11E;</text>`;
+  g += `<text x="${left+30}" y="${y("bass",6) + 0.2*s}" font-size="${s*3.6}" text-anchor="middle" dominant-baseline="middle" fill="#261f33">&#x1D122;</text>`;
+  if (target) {
+    const pos = target.note.diatonic - CLEF_BOTTOM[target.clef], x = (left + right) / 2 + 20, ny = y(target.clef, pos);
+    const led = [];
+    if (pos <= -2) for (let p = -2; p >= pos; p -= 2) led.push(p);
+    if (pos >= 10) for (let p = 10; p <= pos; p += 2) led.push(p);
+    led.forEach(p => g += `<line x1="${x - 1.4*s}" y1="${y(target.clef,p)}" x2="${x + 1.4*s}" y2="${y(target.clef,p)}" stroke="#261f33" stroke-width="2"/>`);
+    const hw = 0.7*s, hh = 0.5*s;
+    g += `<ellipse cx="${x}" cy="${ny}" rx="${hw}" ry="${hh}" fill="${color}" transform="rotate(-20 ${x} ${ny})"/>`;
+    g += pos < 4
+      ? `<line x1="${x + hw - 1.5}" y1="${ny}" x2="${x + hw - 1.5}" y2="${ny - 3.5*s}" stroke="${color}" stroke-width="2.5"/>`
+      : `<line x1="${x - hw + 1.5}" y1="${ny}" x2="${x - hw + 1.5}" y2="${ny + 3.5*s}" stroke="${color}" stroke-width="2.5"/>`;
+    if (reveal) g += `<text x="${x + 3.2*s}" y="${ny}" font-size="${s*2.2}" font-weight="900" fill="#8c61d9" dominant-baseline="middle">${target.note.letter}</text>`;
+  }
+  return `<svg class="staff" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">${g}</svg>`;
+}
+
+/* ============================ Router ============================ */
+const app = document.getElementById("app");
+let cleanup = null;
+function show(screen, ...args) {
+  if (cleanup) { cleanup(); cleanup = null; }
+  input.onOn = input.onOff = null; kbdState.marks = {};
+  screens[screen](...args);
+  window.scrollTo(0, 0);
+}
+const on = (sel, ev, fn) => document.querySelectorAll(sel).forEach(el => el.addEventListener(ev, fn));
+const backBar = (title, extra = "") => `<div class="row"><button class="link" data-back>‹ Home</button><h2>${title}</h2><span class="spacer"></span>${extra}</div>`;
+const wireBack = () => on("[data-back]", "click", () => show("home"));
+
+const screens = {};
+
+/* ---------- Home ---------- */
+screens.home = () => {
+  const ids = data.assignments.map(a => a.id), done = today().done.filter(id => ids.includes(id)).length;
+  app.innerHTML = `
+    <div class="row">
+      <div><h1>Hi ${esc(data.name)}! 🎹</h1>${pillHTML()}</div>
+      <span class="spacer"></span>
+      <div class="badge"><div><b>🔥 ${streak()}</b><span>day streak</span></div><div><b>⭐️ ${data.totalStars}</b><span>stars</span></div></div>
+      <div class="lock" data-lock title="Parent area: hold 3 seconds">🔒<svg viewBox="0 0 56 56"><circle cx="28" cy="28" r="25" fill="none" stroke="#8c61d9" stroke-width="5" stroke-dasharray="157" stroke-dashoffset="157" stroke-linecap="round" data-ring/></svg></div>
+    </div>
+    ${input.midiError ? `<div class="banner">${esc(input.midiError)}</div>` : ""}
+    <div class="tiles">
+      <button class="tile" style="background:var(--pink)" data-go="practice"><span class="icon">🎼</span><span class="t">Today's Practice</span><span class="s">${done} of ${ids.length} done</span></button>
+      <button class="tile" style="background:var(--purple)" data-go="readerSetup"><span class="icon">👀</span><span class="t">Note Reader</span><span class="s">Read it, play it!</span></button>
+      <button class="tile" style="background:var(--teal)" data-go="chordSetup"><span class="icon">🖐️</span><span class="t">Chord Builder</span><span class="s">C · F · G7 · G · D</span></button>
+    </div>`;
+  on("[data-go]", "click", e => { audio(); show(e.currentTarget.dataset.go); });
+  // Hold-to-unlock (3 s)
+  const lock = document.querySelector("[data-lock]"), ring = document.querySelector("[data-ring]");
+  let timer = null;
+  const start = e => { e.preventDefault(); ring.style.transition = "stroke-dashoffset 3s linear"; ring.style.strokeDashoffset = "0"; timer = setTimeout(() => show("parent"), 3000); };
+  const stop = () => { clearTimeout(timer); ring.style.transition = "stroke-dashoffset .2s"; ring.style.strokeDashoffset = "157"; };
+  lock.addEventListener("pointerdown", start);
+  ["pointerup","pointerleave","pointercancel"].forEach(t => lock.addEventListener(t, stop));
+  cleanup = () => clearTimeout(timer);
+};
+
+/* ---------- Today's Practice ---------- */
+screens.practice = () => {
+  let running = null, since = 0, tick = null;
+  const secs = id => (today().seconds[id] || 0) + (running === id ? Math.floor((Date.now() - since) / 1000) : 0);
+  const stopTimer = () => {
+    if (running) { const log = today(); log.seconds[running] = (log.seconds[running] || 0) + Math.floor((Date.now() - since) / 1000); save(); }
+    running = null;
+  };
+  const render = () => {
+    const log = today(), ids = data.assignments.map(a => a.id);
+    const done = log.done.filter(id => ids.includes(id)).length, all = ids.length > 0 && done === ids.length;
+    app.innerHTML = backBar("Today's Practice", `<h2>🔥 ${streak()}</h2>`) + `
+      <div><h2 style="color:${all ? "var(--good)" : "var(--ink)"}">${all ? "All done today! 🎉" : `${done} of ${ids.length} pieces done`}</h2>
+      <div class="muted" style="font-size:19px">Tap ▶︎ to time a piece. Tap the circle when it's done.</div></div>
+      ${data.assignments.map(a => {
+        const isDone = log.done.includes(a.id), s = secs(a.id);
+        return `<div class="card ${isDone ? "done" : ""} ${running === a.id ? "running" : ""}">
+          <button class="check" data-check="${a.id}">${isDone ? "✅" : "⚪️"}</button>
+          <div style="flex:1"><div class="piece">${esc(a.piece)}</div>
+            <div class="muted" style="font-size:18px">${esc(a.book)} · ${esc(a.pages)}</div>
+            ${a.cue ? `<div class="cue">✏️ ${esc(a.cue)}</div>` : ""}</div>
+          <div><div class="timer" data-time="${a.id}" style="color:${s >= a.minutes*60 ? "var(--good)" : "var(--ink)"}">${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}</div>
+            <div class="muted center" style="font-size:15px">goal ${a.minutes} min</div></div>
+          <button class="play" data-play="${a.id}">${running === a.id ? "❚❚" : "▶︎"}</button>
+        </div>`;
+      }).join("")}
+      ${data.assignments.length ? "" : `<div class="muted" style="font-size:22px">No pieces yet — a grown-up can add them in the parent area 🔒</div>`}`;
+    wireBack();
+    on("[data-check]", "click", e => {
+      const id = e.currentTarget.dataset.check, log = today(), was = isComplete(log);
+      log.done = log.done.includes(id) ? log.done.filter(x => x !== id) : log.done.concat(id);
+      if (!was && isComplete(log)) data.totalStars++;
+      save(); render();
+    });
+    on("[data-play]", "click", e => {
+      const id = e.currentTarget.dataset.play, was = running === id;
+      stopTimer(); if (!was) { running = id; since = Date.now(); }
+      render();
+    });
+  };
+  render();
+  tick = setInterval(() => {
+    if (!running) return;
+    const el = document.querySelector(`[data-time="${running}"]`), s = secs(running);
+    if (el) el.textContent = `${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`;
+  }, 1000);
+  const vis = () => { if (document.hidden) { stopTimer(); render(); } };
+  document.addEventListener("visibilitychange", vis);
+  cleanup = () => { stopTimer(); clearInterval(tick); document.removeEventListener("visibilitychange", vis); };
+};
+
+/* ---------- Note Reader ---------- */
+const readerPrefs = { pos: "Middle C Position", hand: "Both hands", mode: "Play it" };
+const chips = (name, options, current) => `<div class="row">${options.map(o => `<button class="chip ${o === current ? "on" : ""}" data-${name}="${esc(o)}">${esc(o)}</button>`).join("")}</div>`;
+
+screens.readerSetup = () => {
+  const p = readerPrefs;
+  app.innerHTML = backBar("Note Reader") + `
+    <div><h3>Hand position</h3>${chips("pos", Object.keys(POSITIONS), p.pos)}</div>
+    <div><h3>Which hand?</h3>${chips("hand", ["Right hand","Left hand","Both hands"], p.hand)}</div>
+    <div><h3>How?</h3>${chips("mode", ["Play it","Tap the letter"], p.mode)}</div>
+    <div class="muted" style="font-size:18px">Notes: ${readingPool(p.pos, p.hand).map(t => t.note.label).join("  ")}</div>
+    <div><button class="big" style="background:var(--purple)" data-start>Start — 20 notes</button></div>`;
+  wireBack();
+  on("[data-pos]", "click", e => { p.pos = e.currentTarget.dataset.pos; show("readerSetup"); });
+  on("[data-hand]", "click", e => { p.hand = e.currentTarget.dataset.hand; show("readerSetup"); });
+  on("[data-mode]", "click", e => { p.mode = e.currentTarget.dataset.mode; show("readerSetup"); });
+  on("[data-start]", "click", () => { audio(); show("reader"); });
+};
+
+screens.reader = () => {
+  const LEN = 20, { pos, hand, mode } = readerPrefs, pool = readingPool(pos, hand);
+  const S = { current: null, done: 0, first: 0, tries: 0, locked: false, feedback: null, reveal: false, retry: [], times: [], shownAt: 0, finished: false };
+  let timeouts = [];
+  const later = (fn, ms) => timeouts.push(setTimeout(fn, ms));
+
+  const pick = prev => {
+    const i = S.retry.findIndex(r => r.due <= S.done && r.t !== prev);
+    if (i >= 0) return S.retry.splice(i, 1)[0].t;
+    const choices = pool.filter(t => t !== prev);
+    const w = choices.map(t => { const s = data.noteStats[t.key]; if (!s || !s.attempts) return 2.5;
+      let x = 1 + 4 * (1 - s.correct / s.attempts); const m = median(s.times); if (m && m > 3) x += 1; return x; });
+    let r = Math.random() * w.reduce((a, b) => a + b, 0);
+    for (let k = 0; k < choices.length; k++) { r -= w[k]; if (r < 0) return choices[k]; }
+    return choices[choices.length - 1];
+  };
+  const next = () => { S.feedback = null; S.reveal = false; S.tries = 0; S.locked = false; S.current = pick(S.current); S.shownAt = performance.now(); paint(); };
+  const right = () => {
+    const el = (performance.now() - S.shownAt) / 1000;
+    if (S.tries === 0) { S.first++; S.times.push(el); recordStat("noteStats", S.current.key, true, el); }
+    S.feedback = { ok: true, text: "Yes! ✨" }; S.locked = true; paint();
+    later(() => { S.done++; if (S.done >= LEN) finish(); else next(); }, 550);
+  };
+  const wrong = hint => {
+    if (S.tries === 0) { recordStat("noteStats", S.current.key, false); S.retry.push({ t: S.current, due: S.done + 3 }); }
+    S.tries++; S.feedback = { ok: false, text: hint }; if (S.tries >= 2) S.reveal = true; paint();
+  };
+  const finish = () => {
+    S.finished = true;
+    const acc = S.first / LEN, med = median(S.times);
+    addSession("Note Reader", `${pos} · ${hand} · ${mode}`, acc, med);
+    app.innerHTML = backBar("Note Reader") + `<div class="center" style="margin-top:30px">
+      <h1>${acc >= 0.9 ? "Amazing reading! 🎉" : acc >= 0.75 ? "Great job! 🌟" : "Good practice! 💪"}</h1>
+      <div class="stars">${"⭐️".repeat(starsFor(acc))}${"☆".repeat(3 - starsFor(acc))}</div>
+      <h2>${S.first} of ${LEN} right on the first try</h2>
+      ${med ? `<p class="muted" style="font-size:22px">Typical time: ${med.toFixed(1)} seconds</p>` : ""}
+      <div class="row" style="justify-content:center"><button class="big" style="background:var(--purple)" data-again>Again!</button>
+      <button class="big" style="background:var(--teal)" data-back>Done</button></div></div>`;
+    wireBack(); on("[data-again]", "click", () => show("reader"));
+  };
+
+  app.innerHTML = backBar("Note Reader", pillHTML() + `<h2 data-count></h2>`) + `
+    <div class="progress"><div data-prog></div></div>
+    <h2 class="center" style="font-size:26px">${mode === "Play it" ? "Play this note — say its name out loud! 🗣️" : "What letter is this note?"}</h2>
+    <div data-staff></div>
+    <div class="feedback" data-fb></div>
+    ${mode === "Play it" ? keyboardHTML(41, 77, false) : `<div class="letters">${LETTERS.map(l => `<button class="big" data-letter="${l}">${l}</button>`).join("")}</div>`}`;
+  wireBack(); wireKeyboard();
+
+  function paint() {
+    if (S.finished) return;
+    document.querySelector("[data-count]").textContent = `${Math.min(S.done + 1, LEN)} / ${LEN}`;
+    document.querySelector("[data-prog]").style.width = (S.done / LEN * 100) + "%";
+    const color = S.feedback ? (S.feedback.ok ? "#33b85a" : "#eb4d40") : "#261f33";
+    document.querySelector("[data-staff]").innerHTML = staffSVG(S.current, color, S.reveal);
+    const fb = document.querySelector("[data-fb]");
+    fb.textContent = S.feedback ? S.feedback.text : ""; fb.style.color = S.feedback && S.feedback.ok ? "var(--good)" : "var(--bad)";
+  }
+
+  input.onOn = n => {
+    if (mode !== "Play it" || S.locked || S.finished || !S.current) return;
+    const t = S.current.note.midi;
+    if (n === t) right();
+    else if (((n % 12) + 12) % 12 === ((t % 12) + 12) % 12) wrong(n < t ? "Right letter! Now find the higher one ⬆️" : "Right letter! Now find the lower one ⬇️");
+    else wrong(`That was ${PC[((n % 12) + 12) % 12]}. Try again!`);
+  };
+  on("[data-letter]", "click", e => {
+    if (S.locked || S.finished) return;
+    const l = e.currentTarget.dataset.letter;
+    if (l === S.current.note.letter) right(); else wrong(`Not ${l}. Try again!`);
+  });
+  cleanup = () => timeouts.forEach(clearTimeout);
+  next();
+};
+
+/* ---------- Chord Builder ---------- */
+const chordPrefs = { key: "Key of C", drill: "Find the chord", bpm: 50 };
+
+screens.chordSetup = () => {
+  const p = chordPrefs;
+  app.innerHTML = backBar("Chord Builder") + `
+    <div><h3>Key</h3>${chips("key", Object.keys(KEYS), p.key)}</div>
+    <div class="muted" style="font-size:20px">Chords: ${keyChords(p.key).map(c => `${c.symbol} (${c.roman})`).join("   ")}</div>
+    <div><h3>Game</h3>${chips("drill", Object.keys(DRILLS), p.drill)}</div>
+    ${p.drill !== "Find the chord" ? `<div><h3>Speed</h3>${chips("bpm", ["40","50","60","72"], String(p.bpm))}</div>
+      <div class="muted" style="font-size:19px">Click, click, click, click — switch chords on beat 1. Play each chord before its 4 beats run out.</div>` : ""}
+    <div><button class="big" style="background:var(--teal)" data-start>Start</button></div>`;
+  wireBack();
+  on("[data-key]", "click", e => { p.key = e.currentTarget.dataset.key; show("chordSetup"); });
+  on("[data-drill]", "click", e => { p.drill = e.currentTarget.dataset.drill; show("chordSetup"); });
+  on("[data-bpm]", "click", e => { p.bpm = +e.currentTarget.dataset.bpm; show("chordSetup"); });
+  on("[data-start]", "click", () => { audio(); show("chords"); });
+};
+
+screens.chords = () => {
+  const { key, drill, bpm } = chordPrefs, isDrill = drill !== "Find the chord", WINDOW = 150;
+  let prompts;
+  if (!isDrill) { prompts = []; for (let i = 0; i < 10; i++) { const opts = keyChords(key).filter(c => c !== prompts[prompts.length - 1]); prompts.push(opts[Math.floor(Math.random() * opts.length)]); } }
+  else { const seq = DRILLS[drill](key); prompts = [].concat(seq, seq, seq); }
+  const S = { index: 0, feedback: null, scored: 0, tries: 0, satisfied: false, promptAt: performance.now(), times: [], late: new Set(),
+              countingIn: isDrill, beat: -1, finished: false, evalPending: false, hint: false };
+  const held = new Set();
+  let timer = null, tickN = 0, timeouts = [];
+  const later = (fn, ms) => timeouts.push(setTimeout(fn, ms));
+  const kp = key === "Key of G" ? "G: " : "C: ";
+  const statKey = i => (isDrill && i > 0 && prompts[i-1].symbol !== prompts[i].symbol) ? `${kp}${prompts[i-1].symbol} → ${prompts[i].symbol}` : kp + prompts[i].symbol;
+
+  app.innerHTML = backBar("Chord Builder", pillHTML() + `<h2 data-count></h2>`) + `
+    ${KEYS[key].tip ? `<div class="center" style="font-size:20px;font-weight:800;color:var(--orange)">${KEYS[key].tip}</div>` : ""}
+    ${isDrill ? `<div class="beats">${[0,1,2,3].map(i => `<div data-beat="${i}"></div>`).join("")}</div>` : ""}
+    <div class="row" style="justify-content:center;gap:50px;min-height:220px" data-main></div>
+    <div class="feedback" data-fb></div>
+    <div class="row"><b style="font-size:20px">Left hand 👈</b><span class="spacer"></span>
+      <button class="small" data-hint>Show me the shape</button><b data-shape style="font-size:20px;color:var(--purple)"></b></div>
+    ${keyboardHTML(36, 60, true)}`;
+  wireBack(); wireKeyboard();
+
+  function paint() {
+    if (S.finished) return;
+    document.querySelector("[data-count]").textContent = `${Math.min(S.index + 1, prompts.length)} / ${prompts.length}`;
+    const cur = prompts[S.index], nxt = prompts[S.index + 1];
+    const fbColor = { good: "var(--good)", bad: "var(--bad)", late: "var(--orange)" }[S.feedback && S.feedback.kind] || "var(--ink)";
+    document.querySelector("[data-main]").innerHTML = S.countingIn
+      ? `<h1>Get ready… first chord: ${prompts[0].symbol}</h1>`
+      : `<div class="center"><div class="chord" style="color:${fbColor}">${cur.symbol}</div><h2 class="muted">${cur.roman}</h2></div>
+         ${isDrill && nxt ? `<div class="center muted"><div style="font-size:60px;font-weight:800;opacity:.6">${nxt.symbol}</div><div style="font-size:22px">next</div></div>` : ""}`;
+    const fb = document.querySelector("[data-fb]");
+    fb.textContent = S.feedback ? S.feedback.text : ""; fb.style.color = fbColor;
+    document.querySelector("[data-hint]").textContent = S.hint ? "Hide hint" : "Show me the shape";
+    document.querySelector("[data-shape]").textContent = S.hint && !S.countingIn ? cur.shape.map(m => PC[m % 12]).join(" – ") : "";
+    kbdState.marks = {};
+    if (S.hint && !S.countingIn) cur.shape.forEach(m => kbdState.marks[m] = "hint");
+    if (S.feedback && S.feedback.kind === "good") held.forEach(m => kbdState.marks[m] = "good");
+    paintKeys();
+    document.querySelectorAll("[data-beat]").forEach(d => d.style.background = +d.dataset.beat === S.beat ? (S.beat === 0 ? "var(--pink)" : "var(--teal)") : "#ddd");
+  }
+
+  function evaluate() {
+    const cur = prompts[S.index];
+    if (!cur || S.satisfied || held.size === 0 || S.finished) return;
+    if (chordMatches(cur, held)) {
+      S.satisfied = true;
+      // Already holding it when the prompt appeared (same chord again, or ready in the count-in): no switch time.
+      const el = (performance.now() - S.promptAt) / 1000, timed = el >= 0.05;
+      if (timed) S.times.push(el);
+      if (!isDrill && S.tries === 0) S.scored++;
+      recordStat("chordStats", statKey(S.index), S.tries === 0, timed ? el : null);
+      S.feedback = { kind: "good", text: isDrill ? "Got it! Hold it… ✨" : "Yes! ✨" };
+      if (!isDrill) later(advance, 700);
+    } else {
+      if (S.tries === 0) recordStat("chordStats", statKey(S.index), false);
+      S.tries++;
+      S.feedback = { kind: "bad", text: `You played ${[...held].sort((a,b)=>a-b).map(m => PC[m % 12]).join(" ")}. Try ${cur.symbol} again!` };
+    }
+    paint();
+  }
+  function advance() {
+    if (S.index + 1 >= prompts.length) return finish();
+    S.index++; S.satisfied = false; S.tries = 0; S.feedback = null; S.promptAt = performance.now();
+    if (held.size && chordMatches(prompts[S.index], held)) evaluate();
+    paint();
+  }
+  function onTick() {
+    const b = tickN % 4, bar = Math.floor(tickN / 4);
+    S.beat = b; click(b === 0);
+    if (b === 0 && bar >= 1) {
+      if (bar === 1) { S.countingIn = false; S.promptAt = performance.now(); if (held.size && chordMatches(prompts[0], held)) evaluate(); }
+      else if (S.satisfied) { if (!S.late.has(S.index)) S.scored++; advance(); }
+      else { S.late.add(S.index); S.feedback = { kind: "late", text: "Keep going — play it now!" }; }
+    }
+    tickN++; paint();
+  }
+  function finish() {
+    S.finished = true; clearInterval(timer);
+    const acc = S.scored / prompts.length, med = median(S.times);
+    addSession("Chord Builder", `${key} · ${drill}${isDrill ? ` · ${bpm} bpm` : ""}`, acc, med);
+    input.onOn = input.onOff = null;
+    app.innerHTML = backBar("Chord Builder") + `<div class="center" style="margin-top:30px">
+      <h1>${acc >= 0.9 ? "Chord champion! 🎉" : acc >= 0.75 ? "Great job! 🌟" : "Good practice! 💪"}</h1>
+      <div class="stars">${"⭐️".repeat(starsFor(acc))}${"☆".repeat(3 - starsFor(acc))}</div>
+      <h2>${S.scored} of ${prompts.length} ${isDrill ? "chords on time" : "right on the first try"}</h2>
+      ${med ? `<p class="muted" style="font-size:22px">Typical time to find a chord: ${med.toFixed(1)} seconds</p>` : ""}
+      <div class="row" style="justify-content:center"><button class="big" style="background:var(--teal)" data-again>Again!</button>
+      <button class="big" style="background:var(--purple)" data-back>Done</button></div></div>`;
+    wireBack(); on("[data-again]", "click", () => show("chords"));
+  }
+
+  input.onOn = n => {
+    held.add(n);
+    if (S.satisfied || S.finished || (isDrill && S.countingIn)) { paint(); return; }
+    if (!S.evalPending) { S.evalPending = true; later(() => { S.evalPending = false; evaluate(); }, WINDOW); }
+  };
+  input.onOff = n => { held.delete(n); };
+  on("[data-hint]", "click", () => { S.hint = !S.hint; paint(); });
+
+  if (isDrill) { onTick(); timer = setInterval(onTick, 60000 / bpm); }
+  cleanup = () => { clearInterval(timer); timeouts.forEach(clearTimeout); };
+  paint();
+};
+
+/* ---------- Parent area ---------- */
+screens.parent = () => {
+  const days = []; for (let i = 6; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i);
+    const log = data.logs[dayKey(d)]; const secs = log ? Object.values(log.seconds).reduce((a, b) => a + b, 0) : 0;
+    days.push({ label: d.toLocaleDateString(undefined, { weekday: "short" }), min: Math.round(secs / 60) }); }
+  const maxM = Math.max(1, ...days.map(d => d.min));
+  const statRows = obj => Object.entries(obj).map(([k, s]) => ({ k, s, acc: s.attempts ? s.correct / s.attempts : 0, med: median(s.times) }));
+  const notes = statRows(data.noteStats).sort((a, b) => a.acc - b.acc || (b.med || 0) - (a.med || 0));
+  const chords = statRows(data.chordStats).sort((a, b) => a.k.localeCompare(b.k));
+  const accColor = a => a >= 0.9 ? "var(--good)" : a >= 0.7 ? "var(--orange)" : "var(--bad)";
+  const table = rows => rows.length ? `<table><tr><th></th><th>Accuracy</th><th>Median time</th><th>Tries</th></tr>${rows.map(r =>
+    `<tr><td>${esc(r.k.replace("-", " · "))}</td><td style="color:${accColor(r.acc)};font-weight:800">${Math.round(r.acc*100)}%</td><td>${r.med != null ? r.med.toFixed(1) + "s" : "–"}</td><td class="muted">${r.s.attempts}</td></tr>`).join("")}</table>` : `<div class="muted">Nothing yet.</div>`;
+
+  app.innerHTML = backBar("Parent area") + `
+    <div class="form"><h3>This week's assignments</h3>
+      <table>${data.assignments.map((a, i) => `<tr>
+        <td style="width:26%"><input data-f="piece" data-i="${i}" value="${esc(a.piece)}" placeholder="Piece"></td>
+        <td style="width:22%"><input data-f="book" data-i="${i}" value="${esc(a.book)}" placeholder="Book"></td>
+        <td style="width:10%"><input data-f="pages" data-i="${i}" value="${esc(a.pages)}" placeholder="Pages"></td>
+        <td><input data-f="cue" data-i="${i}" value="${esc(a.cue)}" placeholder="Teacher's cue"></td>
+        <td style="width:70px"><input data-f="minutes" data-i="${i}" type="number" min="1" max="30" value="${a.minutes}"></td>
+        <td style="white-space:nowrap"><button class="small" data-up="${i}">↑</button> <button class="small" data-del="${i}">✕</button></td></tr>`).join("")}</table>
+      <div class="row" style="margin-top:12px"><button class="small" data-add>+ Add piece</button>
+        <span class="muted">Changes save as you type. Columns: piece, book, pages, teacher's cue, goal minutes.</span></div>
+    </div>
+    <div class="form"><h3>Practice minutes, last 7 days</h3>
+      <div class="bars">${days.map(d => `<div><span class="muted">${d.min}</span><i style="height:${Math.max(4, d.min / maxM * 100)}px"></i>${d.label}</div>`).join("")}</div></div>
+    <div class="form"><h3>Note Reader — by note (weakest first)</h3>${table(notes)}
+      <p class="muted">Accuracy counts first tries. Time is the median of correct answers.</p></div>
+    <div class="form"><h3>Chord Builder</h3>${table(chords)}</div>
+    <div class="form"><h3>Recent sessions</h3>${data.sessions.length ? `<table>${data.sessions.slice(0, 20).map(s =>
+      `<tr><td><b>${esc(s.kind)}</b><br><span class="muted">${esc(s.detail)}</span></td><td>${Math.round(s.accuracy*100)}%${s.medianTime ? " · " + s.medianTime.toFixed(1) + "s" : ""}</td><td class="muted">${new Date(s.date).toLocaleDateString()}</td></tr>`).join("")}</table>` : `<div class="muted">None yet.</div>`}</div>
+    <div class="form"><h3>Settings</h3>
+      <div class="row"><span>Student name</span><input data-name value="${esc(data.name)}" style="max-width:240px"></div>
+      <div class="row" style="margin-top:12px"><button class="small" data-export>Copy backup</button>
+        <button class="small" data-import>Restore backup</button>
+        <button class="small" data-reset style="color:var(--bad)">Reset note &amp; chord stats</button></div>
+      <p class="muted">Progress is saved in this browser on this iPad only. "Copy backup" puts everything on the clipboard so you can paste it into Notes.</p></div>`;
+  wireBack();
+  on("[data-f]", "input", e => {
+    const el = e.currentTarget, a = data.assignments[+el.dataset.i];
+    a[el.dataset.f] = el.dataset.f === "minutes" ? Math.max(1, Math.min(30, +el.value || 1)) : el.value; save();
+  });
+  on("[data-up]", "click", e => { const i = +e.currentTarget.dataset.up; if (i > 0) { const as = data.assignments; [as[i-1], as[i]] = [as[i], as[i-1]]; save(); show("parent"); } });
+  on("[data-del]", "click", e => { const i = +e.currentTarget.dataset.del; if (confirm(`Remove "${data.assignments[i].piece}"?`)) { data.assignments.splice(i, 1); save(); show("parent"); } });
+  on("[data-add]", "click", () => { data.assignments.push(A("", "", "New piece", "")); save(); show("parent"); });
+  on("[data-name]", "input", e => { data.name = e.currentTarget.value || "Pianist"; save(); });
+  on("[data-reset]", "click", () => { if (confirm("Clear accuracy and timing for notes and chords? Minutes, streak and stars are kept.")) { data.noteStats = {}; data.chordStats = {}; save(); show("parent"); } });
+  on("[data-export]", "click", () => {
+    const txt = JSON.stringify(data);
+    (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => alert("Backup copied. Paste it into Notes to keep it."), () => prompt("Copy this backup:", txt));
+  });
+  on("[data-import]", "click", () => {
+    const txt = prompt("Paste a backup here. This replaces everything on this iPad.");
+    if (!txt) return;
+    try { const d = JSON.parse(txt); if (!d.assignments) throw 0; data = d; save(); show("parent"); alert("Restored."); } catch (e) { alert("That doesn't look like a backup."); }
+  });
+};
+
+/* ============================ Start ============================ */
+setupMIDI();
+show("home");
+</script>
+</body>
+</html>
