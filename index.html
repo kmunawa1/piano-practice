@@ -34,10 +34,10 @@
   .pill.ok { border-color: var(--good); }
   .dot { width: 14px; height: 14px; border-radius: 50%; background: var(--orange); }
   .pill.ok .dot { background: var(--good); }
-  .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; min-height: 320px; }
+  .tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; }
   .tile { border-radius: 32px; color: #fff; display: flex; flex-direction: column; align-items: center;
-    justify-content: center; gap: 14px; padding: 20px; box-shadow: 0 8px 20px rgba(0,0,0,.12); }
-  .tile .icon { font-size: 76px; }
+    justify-content: center; gap: 10px; padding: 18px; min-height: clamp(170px, 30vh, 260px); box-shadow: 0 8px 20px rgba(0,0,0,.12); }
+  .tile .icon { font-size: 60px; }
   .tile .t { font-size: 32px; font-weight: 900; text-align: center; }
   .tile .s { font-size: 20px; font-weight: 600; opacity: .9; }
   .badge { background: #fff; border-radius: 20px; padding: 10px 20px; display: flex; gap: 22px; text-align: center; }
@@ -84,6 +84,16 @@
   .bars div { flex: 1; text-align: center; font-size: 14px; }
   .bars i { display: block; background: var(--pink); border-radius: 4px; margin: 4px 0; }
   .banner { background: #fff3e0; border: 2px solid var(--orange); border-radius: 16px; padding: 12px 16px; font-size: 18px; }
+  .songstaff { background: #fff; border-radius: 24px; width: 100%; height: clamp(220px, 40vh, 380px); display: block; }
+  .songall { width: 100%; display: block; }
+  .songgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+  .songcard { background: #fff; border-radius: 20px; padding: 16px 18px; text-align: left; font-family: inherit; color: var(--ink);
+    border: 3px solid transparent; box-shadow: 0 4px 12px rgba(0,0,0,.06); }
+  .songcard:active { border-color: var(--orange); }
+  .songcard .st { font-size: 24px; font-weight: 900; } .songcard .muted { font-size: 16px; margin-top: 4px; }
+  .songcard .sb { font-size: 16px; font-weight: 700; color: var(--orange); margin-top: 8px; }
+  .along { background: var(--orange); color: #fff; font-size: 18px; font-weight: 800; padding: 10px 14px; border-radius: 14px; }
+  .form select { font: inherit; font-size: 16px; padding: 6px; border-radius: 8px; border: 1px solid #ccc; max-width: 170px; }
   @media (max-width: 900px) { .tiles { grid-template-columns: 1fr; } }
 </style>
 </head>
@@ -155,6 +165,50 @@ const median = a => { if (!a.length) return null; const s = [...a].sort((x,y)=>x
 const starsFor = acc => acc >= 0.9 ? 3 : acc >= 0.75 ? 2 : 1;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
 
+/* ============================ Songs (public-domain melodies) ============================ */
+// Notation: "E4" quarter note, "E4:2" half, ":0.5" eighth, ":1.5" dotted quarter, "r:1" rest,
+// "[G7]" = chord letter starting on the next note, "|" = bar line (checked by tests, ignored here).
+function parseSong(str) {
+  const notes = []; let chord = null;
+  for (const tok of str.trim().split(/\s+/)) {
+    if (tok === "|") continue;
+    const c = tok.match(/^\[(.+)\]$/); if (c) { chord = c[1]; continue; }
+    const [p, d] = tok.split(":"), dur = d ? +d : 1;
+    let m = null;
+    if (p !== "r") {
+      const mm = p.match(/^([A-G])(#?)(\d)$/);
+      if (!mm) throw new Error("Bad note " + tok);
+      m = (+mm[3] + 1) * 12 + SEMI[LETTERS.indexOf(mm[1])] + (mm[2] ? 1 : 0);
+    }
+    const n = { m, d: dur }; if (chord) { n.c = chord; chord = null; }
+    notes.push(n);
+  }
+  return notes;
+}
+const SONG = (id, title, key, time, level, str) => ({ id, title, key, time, level, clef: "treble", builtIn: true, src: str, notes: parseSong(str) });
+const BUILTIN_SONGS = [
+  SONG("hot-cross-buns", "Hot Cross Buns", "C", 4, "C position · 3 notes",
+    "[C] E4 D4 C4:2 | E4 D4 C4:2 | C4:0.5 C4:0.5 C4:0.5 C4:0.5 [G7] D4:0.5 D4:0.5 D4:0.5 D4:0.5 | [C] E4 D4 C4:2"),
+  SONG("mary-lamb", "Mary Had a Little Lamb", "C", 4, "C position",
+    "[C] E4 D4 C4 D4 | E4 E4 E4:2 | [G7] D4 D4 D4:2 | [C] E4 G4 G4:2 | E4 D4 C4 D4 | E4 E4 E4 E4 | [G7] D4 D4 E4 D4 | [C] C4:4"),
+  SONG("ode-to-joy", "Ode to Joy", "C", 4, "C position",
+    "[C] E4 E4 F4 G4 | [G7] G4 F4 E4 D4 | [C] C4 C4 D4 E4 | [G7] E4:1.5 D4:0.5 D4:2 | [C] E4 E4 F4 G4 | [G7] G4 F4 E4 D4 | [C] C4 C4 D4 E4 | [G7] D4:1.5 [C] C4:0.5 C4:2"),
+  SONG("lightly-row", "Lightly Row", "C", 4, "C position",
+    "[C] G4 E4 E4:2 | [G7] F4 D4 D4:2 | [C] C4 D4 E4 F4 | G4 G4 G4:2 | G4 E4 E4 E4 | [G7] F4 D4 D4 D4 | [C] C4 E4 G4 G4 | E4:4 | [G7] D4 D4 D4 D4 | D4 E4 F4:2 | [C] E4 E4 E4 E4 | E4 F4 G4:2 | G4 E4 E4:2 | [G7] F4 D4 D4:2 | [C] C4 E4 G4 G4 | C4:4"),
+  SONG("jingle-bells", "Jingle Bells", "C", 4, "C position · chords C F G",
+    "[C] E4 E4 E4:2 | E4 E4 E4:2 | E4 G4 C4:1.5 D4:0.5 | E4:4 | [F] F4 F4 F4:1.5 F4:0.5 | [C] F4 E4 E4 E4:0.5 E4:0.5 | [G7] E4 D4 D4 E4 | D4:2 G4:2 | [C] E4 E4 E4:2 | E4 E4 E4:2 | E4 G4 C4:1.5 D4:0.5 | E4:4 | [F] F4 F4 F4:1.5 F4:0.5 | [C] F4 E4 E4 E4:0.5 E4:0.5 | [G7] G4 G4 F4 D4 | [C] C4:4"),
+  SONG("twinkle", "Twinkle, Twinkle, Little Star", "C", 4, "C position + A",
+    "[C] C4 C4 G4 G4 | [F] A4 A4 [C] G4:2 | [F] F4 F4 [C] E4 E4 | [G7] D4 D4 [C] C4:2 | [C] G4 G4 [G7] F4 F4 | [C] E4 E4 [G7] D4:2 | [C] G4 G4 [G7] F4 F4 | [C] E4 E4 [G7] D4:2 | [C] C4 C4 G4 G4 | [F] A4 A4 [C] G4:2 | [F] F4 F4 [C] E4 E4 | [G7] D4 D4 [C] C4:2"),
+  SONG("london-bridge", "London Bridge", "C", 4, "C position + A",
+    "[C] G4:1.5 A4:0.5 G4 F4 | E4 F4 G4:2 | [G7] D4 E4 F4:2 | [C] E4 F4 G4:2 | G4:1.5 A4:0.5 G4 F4 | E4 F4 G4:2 | [G7] D4:2 G4:2 | [C] E4 C4:3"),
+  SONG("au-clair", "Au Clair de la Lune", "C", 4, "C position + low notes",
+    "[C] C4 C4 C4 D4 | E4:2 [G7] D4:2 | [C] C4 E4 [G7] D4 D4 | [C] C4:4 | C4 C4 C4 D4 | E4:2 [G7] D4:2 | [C] C4 E4 [G7] D4 D4 | [C] C4:4 | [G7] D4 D4 D4 D4 | A3:2 A3:2 | D4 C4 B3 A3 | G3:4 | [C] C4 C4 C4 D4 | E4:2 [G7] D4:2 | [C] C4 E4 [G7] D4 D4 | [C] C4:4"),
+  SONG("frere-jacques", "Frère Jacques", "C", 4, "C position + low G, A",
+    "[C] C4 D4 E4 C4 | C4 D4 E4 C4 | E4 F4 G4:2 | E4 F4 G4:2 | G4:0.5 A4:0.5 G4:0.5 F4:0.5 E4 C4 | G4:0.5 A4:0.5 G4:0.5 F4:0.5 E4 C4 | C4 G3 C4:2 | C4 G3 C4:2"),
+  SONG("ode-to-joy-g", "Ode to Joy (G position)", "G", 4, "G position · chords G D7",
+    "[G] B4 B4 C5 D5 | [D7] D5 C5 B4 A4 | [G] G4 G4 A4 B4 | [D7] B4:1.5 A4:0.5 A4:2 | [G] B4 B4 C5 D5 | [D7] D5 C5 B4 A4 | [G] G4 G4 A4 B4 | [D7] A4:1.5 [G] G4:0.5 G4:2"),
+];
+
 /* ============================ Storage ============================ */
 const uid = () => Math.random().toString(36).slice(2, 10);
 const A = (book, pages, piece, cue, minutes = 5) => ({ id: uid(), book, pages, piece, cue, minutes });
@@ -174,6 +228,13 @@ let data = (() => {
   return { name: "Pianist", assignments: STARTER(), logs: {}, noteStats: {}, chordStats: {}, sessions: [], totalStars: 0 };
 })();
 const save = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify(data)); } catch (e) {} };
+// Upgrade older saved data (adds Play Along fields; keeps everything else).
+function upgrade() {
+  data.songs ||= []; data.songStats ||= {};
+  const titles = {}; BUILTIN_SONGS.concat(data.songs).forEach(s => titles[String(s.title).toLowerCase().replace(/[^a-z0-9]/g, "")] = s.id);
+  data.assignments.forEach(a => { if (!a.songId) { const id = titles[String(a.piece).toLowerCase().replace(/[^a-z0-9]/g, "")]; if (id) a.songId = id; } });
+}
+upgrade(); save();
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
 const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
@@ -369,6 +430,7 @@ screens.home = () => {
     <div class="tiles">
       <button class="tile" style="background:var(--pink)" data-go="practice"><span class="icon">🎼</span><span class="t">Today's Practice</span><span class="s">${done} of ${ids.length} done</span></button>
       <button class="tile" style="background:var(--purple)" data-go="readerSetup"><span class="icon">👀</span><span class="t">Note Reader</span><span class="s">Read it, play it!</span></button>
+      <button class="tile" style="background:var(--orange)" data-go="songs"><span class="icon">🎵</span><span class="t">Play Along</span><span class="s">Play songs from the staff</span></button>
       <button class="tile" style="background:var(--teal)" data-go="chordSetup"><span class="icon">🖐️</span><span class="t">Chord Builder</span><span class="s">C · F · G7 · G · D</span></button>
     </div>`;
   on("[data-go]", "click", e => { audio(); show(e.currentTarget.dataset.go); });
@@ -405,6 +467,7 @@ screens.practice = () => {
             ${a.cue ? `<div class="cue">✏️ ${esc(a.cue)}</div>` : ""}</div>
           <div><div class="timer" data-time="${a.id}" style="color:${s >= a.minutes*60 ? "var(--good)" : "var(--ink)"}">${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}</div>
             <div class="muted center" style="font-size:15px">goal ${a.minutes} min</div></div>
+          ${a.songId && songById(a.songId) ? `<button class="along" data-along="${esc(a.songId)}">🎵 Play along</button>` : ""}
           <button class="play" data-play="${a.id}">${running === a.id ? "❚❚" : "▶︎"}</button>
         </div>`;
       }).join("")}
@@ -416,6 +479,7 @@ screens.practice = () => {
       if (!was && isComplete(log)) data.totalStars++;
       save(); render();
     });
+    on("[data-along]", "click", e => { audio(); show("play", e.currentTarget.dataset.along, "practice"); });
     on("[data-play]", "click", e => {
       const id = e.currentTarget.dataset.play, was = running === id;
       stopTimer(); if (!was) { running = id; since = Date.now(); }
@@ -652,6 +716,373 @@ screens.chords = () => {
   paint();
 };
 
+/* ============================ Play Along ============================ */
+// Chord letters used in songs -> the chord definitions the Chord Builder already checks.
+const CHORD_BY_SYMBOL = { C: KEYS["Key of C"].I, F: KEYS["Key of C"].IV, G: KEYS["Key of G"].I, G7: KEYS["Key of C"].V7,
+                          D: KEYS["Key of G"].V, D7: KEYS["Key of G"].V7 };
+const allSongs = () => data.songs.concat(BUILTIN_SONGS);
+const songById = id => allSongs().find(s => s.id === id);
+
+function songLayout(song) {
+  const per = 4 * song.time, lines = [], noteLine = [];
+  let beat = 0;
+  song.notes.forEach((n, i) => {
+    const li = Math.floor(beat / per + 1e-9);
+    (lines[li] ||= { start: li * per, notes: [] }).notes.push({ i, start: beat });
+    noteLine[i] = li; beat += n.d;
+  });
+  for (let i = 0; i < lines.length; i++) lines[i] ||= { start: i * per, notes: [] };
+  return { lines, noteLine, total: beat, per };
+}
+
+// Staff position for a MIDI note in a key: black keys are spelled as the white key below + sharp.
+function spell(m) {
+  const pc = ((m % 12) + 12) % 12, octave = Math.floor(m / 12) - 1;
+  const w = SEMI.indexOf(pc);
+  return w >= 0 ? { li: w, octave, sharp: false, pc } : { li: SEMI.indexOf(pc - 1), octave, sharp: true, pc };
+}
+
+// Rests drawn as shapes (Unicode rest symbols don't render reliably).
+function restShape(d, x, y, s, c) {
+  if (d >= 4) return `<rect x="${x - 9}" y="${y(6)}" width="18" height="${s * 0.5}" fill="${c}"/>`;          // whole: hangs from 4th line
+  if (d >= 2) return `<rect x="${x - 9}" y="${y(4) - s * 0.5}" width="18" height="${s * 0.5}" fill="${c}"/>` + // half: sits on middle line
+    (d === 3 ? `<circle cx="${x + 15}" cy="${y(5)}" r="3" fill="${c}"/>` : "");
+  if (d >= 1) { const t = y(7); // quarter: zigzag
+    return `<path d="M${x - 4} ${t} l 8 ${s * 0.75} l -7 ${s * 0.7} l 7 ${s * 0.75} q -10 -4 -5 ${s * 0.9}" fill="none" stroke="${c}" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>` +
+      (d === 1.5 ? `<circle cx="${x + 12}" cy="${y(5)}" r="3" fill="${c}"/>` : ""); }
+  // eighth: dot with a hook and a slanted stem
+  return `<circle cx="${x - 4}" cy="${y(5)}" r="3.6" fill="${c}"/><path d="M${x - 4} ${y(5) + 2} q 6 3 10 -4 l -7 ${s * 1.9}" fill="none" stroke="${c}" stroke-width="2.6" stroke-linecap="round"/>`;
+}
+
+/** One line (up to 4 bars) of a song. st = { cur, wrong, reveal } for highlighting. */
+function drawSongLine(song, lay, li, top, st, dim) {
+  const line = lay.lines[li]; if (!line) return "";
+  const s = 16, staffTop = top + 52, bottom = staffTop + 4 * s, left = 14, right = 986, ink = "#261f33";
+  const clef = song.clef || "treble", y = pos => bottom - pos * s / 2;
+  let g = `<g opacity="${dim ? 0.38 : 1}">`;
+  for (let k = 0; k < 5; k++) g += `<line x1="${left}" y1="${y(k * 2)}" x2="${right}" y2="${y(k * 2)}" stroke="${ink}" stroke-width="2"/>`;
+  g += `<line x1="${left}" y1="${y(8)}" x2="${left}" y2="${y(0)}" stroke="${ink}" stroke-width="2"/>`;
+  g += clef === "treble"
+    ? `<text x="${left + 26}" y="${y(2) + 0.25 * s}" font-size="${s * 7.2}" text-anchor="middle" dominant-baseline="middle" fill="${ink}">&#x1D11E;</text>`
+    : `<text x="${left + 26}" y="${y(6) + 0.2 * s}" font-size="${s * 3.6}" text-anchor="middle" dominant-baseline="middle" fill="${ink}">&#x1D122;</text>`;
+  let x0 = left + 58;
+  if (song.key === "G") { g += `<text x="${x0 + 8}" y="${y(clef === "treble" ? 8 : 6)}" font-size="${s * 1.9}" text-anchor="middle" dominant-baseline="middle" fill="${ink}">♯</text>`; x0 += 22; }
+  if (li === 0) {
+    g += `<text x="${x0 + 12}" y="${y(6)}" font-size="${s * 2.1}" font-weight="900" text-anchor="middle" dominant-baseline="middle" fill="${ink}">${song.time}</text>`;
+    g += `<text x="${x0 + 12}" y="${y(2)}" font-size="${s * 2.1}" font-weight="900" text-anchor="middle" dominant-baseline="middle" fill="${ink}">4</text>`;
+    x0 += 30;
+  }
+  // Each bar gets a little space after its barline, then its beats spread evenly.
+  const barW = (right - x0) / 4, PAD = 24, inner = barW - PAD - 16;
+  // Engraver-style spacing: each note gets room in proportion to sqrt(length), within its bar.
+  const xs = {}, bars = {};
+  line.notes.forEach(nt => { const bar = Math.floor((nt.start - line.start) / song.time + 1e-9); (bars[bar] ||= []).push(nt); });
+  for (const [bar, nts] of Object.entries(bars)) {
+    const w = nts.map(nt => Math.sqrt(song.notes[nt.i].d)), full = Math.max(w.reduce((a, b) => a + b, 0), song.time * 0.75);
+    let acc = 0; nts.forEach((nt, k) => { xs[nt.i] = x0 + bar * barW + PAD + (acc / full) * inner; acc += w[k]; });
+    if (nts.length === 1 && song.notes[nts[0].i].m == null) xs[nts[0].i] = x0 + bar * barW + barW / 2; // whole-bar rest sits mid-bar
+  }
+  const lineEnd = Math.min(line.start + lay.per, lay.total);
+  for (let b = line.start + song.time; b <= lineEnd + 1e-9; b += song.time) {
+    const bx = x0 + ((b - line.start) / song.time) * barW, end = Math.abs(b - lay.total) < 1e-9;
+    g += `<line x1="${bx}" y1="${y(8)}" x2="${bx}" y2="${y(0)}" stroke="${ink}" stroke-width="${end ? 5 : 2}"/>`;
+    if (end) g += `<line x1="${bx - 7}" y1="${y(8)}" x2="${bx - 7}" y2="${y(0)}" stroke="${ink}" stroke-width="2"/>`;
+  }
+  // Soft highlight band behind the current note.
+  if (st && !dim && st.cur != null && lay.noteLine[st.cur] === li) {
+    const bx = xs[st.cur];
+    g += `<rect x="${bx - 22}" y="${staffTop - 20}" width="44" height="${4 * s + 40}" rx="12" fill="#8c61d9" opacity=".13"/>`;
+  }
+  // Beam pairs of eighth notes that start on a beat.
+  const posOf = m => { const sp = spell(m); return sp.octave * 7 + sp.li - CLEF_BOTTOM[clef]; };
+  const beam = {};
+  line.notes.forEach((a, k) => {
+    const b = line.notes[k + 1], na = song.notes[a.i], nb = b && song.notes[b.i];
+    if (!b || na.d !== 0.5 || nb.d !== 0.5 || na.m == null || nb.m == null || Math.abs(a.start % 1) > 1e-9 || beam[a.i]) return;
+    const pa = posOf(na.m), pb = posOf(nb.m), up = (pa + pb) / 2 < 4;
+    const end = up ? Math.min(y(pa), y(pb)) - 3.3 * s : Math.max(y(pa), y(pb)) + 3.3 * s;
+    beam[a.i] = { up, end, first: true, other: b }; beam[b.i] = { up, end, first: false };
+  });
+  for (const { i, start } of line.notes) {
+    const n = song.notes[i], x = xs[i];
+    const isCur = st && st.cur === i, done = st && st.cur != null && i < st.cur;
+    const color = isCur ? (st.wrong ? "#eb4d40" : "#8c61d9") : done ? "#33b85a" : ink;
+    if (n.c) g += `<text x="${x}" y="${staffTop - 26}" font-size="22" font-weight="900" text-anchor="middle" fill="${done ? "#33b85a" : "#8c61d9"}">${esc(n.c)}</text>`;
+    if (n.m == null) {
+      g += restShape(n.d, x, y, s, done ? "#9bd3aa" : ink);
+      continue;
+    }
+    const sp = spell(n.m), pos = sp.octave * 7 + sp.li - CLEF_BOTTOM[clef], ny = y(pos);
+    const led = [];
+    if (pos <= -2) for (let p = -2; p >= pos; p -= 2) led.push(p);
+    if (pos >= 10) for (let p = 10; p <= pos; p += 2) led.push(p);
+    led.forEach(p => g += `<line x1="${x - 17}" y1="${y(p)}" x2="${x + 17}" y2="${y(p)}" stroke="${ink}" stroke-width="2"/>`);
+    const rx = 0.68 * s, hollow = n.d >= 2;
+    g += `<ellipse cx="${x}" cy="${ny}" rx="${rx}" ry="${0.5 * s}" transform="rotate(-20 ${x} ${ny})" fill="${hollow ? "#fff" : color}" stroke="${color}" stroke-width="${hollow ? 2.6 : 0}"/>`;
+    const bm = beam[i];
+    if (bm) {
+      const sx = bm.up ? x + rx - 1.2 : x - rx + 1.2;
+      g += `<line x1="${sx}" y1="${ny}" x2="${sx}" y2="${bm.end}" stroke="${color}" stroke-width="2.4"/>`;
+      if (bm.first) { const x2 = xs[bm.other.i] + (bm.up ? rx - 1.2 : -rx + 1.2);
+        g += `<line x1="${sx}" y1="${bm.end}" x2="${x2}" y2="${bm.end}" stroke="${ink}" stroke-width="7"/>`; }
+    } else if (n.d < 4) {
+      const up = pos < 4, sx = up ? x + rx - 1.2 : x - rx + 1.2, ey = up ? ny - 3.3 * s : ny + 3.3 * s;
+      g += `<line x1="${sx}" y1="${ny}" x2="${sx}" y2="${ey}" stroke="${color}" stroke-width="2.4"/>`;
+      if (n.d === 0.5) g += up
+        ? `<path d="M${sx} ${ey} q 12 10 9 24" fill="none" stroke="${color}" stroke-width="3"/>`
+        : `<path d="M${sx} ${ey} q 12 -10 9 -24" fill="none" stroke="${color}" stroke-width="3"/>`;
+    }
+    if (n.d === 1.5 || n.d === 3) g += `<circle cx="${x + rx + 7}" cy="${pos % 2 === 0 ? ny - s / 4 : ny}" r="3" fill="${color}"/>`;
+    const keySharp = song.key === "G" && sp.pc === 6;
+    if (sp.sharp && !keySharp) g += `<text x="${x - 22}" y="${ny}" font-size="${s * 1.7}" text-anchor="middle" dominant-baseline="middle" fill="${color}">♯</text>`;
+    if (isCur && st.reveal) g += `<text x="${x + 24}" y="${ny - 18}" font-size="30" font-weight="900" fill="#8c61d9">${LETTERS[sp.li]}${sp.sharp ? "♯" : ""}</text>`;
+  }
+  return g + "</g>";
+}
+
+/** Current line large, next line faded underneath. */
+function songStaffSVG(song, lay, li, st) {
+  const H = 170;
+  return `<svg class="songstaff" viewBox="0 0 1000 ${H * 2}" preserveAspectRatio="xMidYMid meet">${drawSongLine(song, lay, li, 0, st, false)}${drawSongLine(song, lay, li + 1, H, null, true)}</svg>`;
+}
+/** Every line, for the editor preview. */
+function songAllSVG(song) {
+  const lay = songLayout(song), H = 170, n = Math.max(1, lay.lines.length);
+  return `<svg class="songall" viewBox="0 0 1000 ${H * n}" style="aspect-ratio:1000/${H * n}">${lay.lines.map((_, i) => drawSongLine(song, lay, i, i * H, null, false)).join("")}</svg>`;
+}
+
+/* ---------- Song list ---------- */
+screens.songs = () => {
+  const card = s => {
+    const st = data.songStats[s.id], runs = st ? st.runs.length : 0;
+    const best = runs ? Math.min(...st.runs.map(r => r.misses)) : null;
+    return `<button class="songcard" data-song="${esc(s.id)}">
+      <div class="st">${esc(s.title)}</div>
+      <div class="muted">${esc(s.level || (s.key === "G" ? "Key of G" : "Key of C"))} · ${s.time}/4${s.builtIn ? "" : " · from her book"}</div>
+      <div class="sb">${runs ? `Played ${runs}× · best: ${best === 0 ? "no mistakes ⭐️" : best + " mistake" + (best === 1 ? "" : "s")}` : "Not played yet"}</div>
+    </button>`;
+  };
+  app.innerHTML = backBar("Play Along") + `
+    <div class="muted" style="font-size:19px">Play the notes on the staff. The app waits for you — say each note name as you play it!</div>
+    ${data.songs.length ? `<h3>From your books</h3><div class="songgrid">${data.songs.map(card).join("")}</div>` :
+      `<div class="banner">Grown-ups: hold 🔒 on the home screen → <b>Record a piece</b> to add songs from her books.</div>`}
+    <h3>Songs</h3><div class="songgrid">${BUILTIN_SONGS.map(card).join("")}</div>`;
+  wireBack();
+  on("[data-song]", "click", e => { audio(); show("play", e.currentTarget.dataset.song); });
+};
+
+/* ---------- Play Along (wait mode) ---------- */
+const playPrefs = { chords: false };
+screens.play = (id, from) => {
+  const song = songById(id); if (!song) return show("songs");
+  const back = from || "songs";
+  const lay = songLayout(song);
+  const playable = song.notes.map((n, i) => n.m != null ? i : -1).filter(i => i >= 0);
+  if (!playable.length) return show("songs");
+  const hasChords = song.notes.some(n => n.c && CHORD_BY_SYMBOL[n.c]);
+  const melLow = Math.min(...playable.map(i => song.notes[i].m)), melHigh = Math.max(...playable.map(i => song.notes[i].m));
+  const S = { k: 0, misses: {}, total: 0, tries: 0, reveal: false, wrong: false, feedback: null, waitingChord: false,
+              startT: null, finished: false, demo: false };
+  const pressed = new Set(); let pending = false, timeouts = [], demoTimers = [];
+  const later = (fn, ms) => timeouts.push(setTimeout(fn, ms));
+  const cur = () => playable[S.k];
+  const kLow = Math.min(41, melLow - 2), kHigh = Math.max(77, melHigh + 2);
+
+  app.innerHTML = `<div class="row"><button class="link" data-back2>‹ Back</button><h2>${esc(song.title)}</h2><span class="spacer"></span>${pillHTML()}<h2 data-count></h2></div>
+    <div class="progress"><div data-prog></div></div>
+    <div class="row" style="justify-content:center;gap:12px">
+      <button class="small" data-hear>🔊 Hear it</button>
+      <button class="small" data-restart>↺ Start over</button>
+      ${hasChords ? `<button class="small" data-chords></button>` : ""}
+    </div>
+    <div data-staff></div>
+    <div class="feedback" data-fb></div>
+    ${keyboardHTML(kLow, kHigh, false)}`;
+  on("[data-back2]", "click", () => show(back));
+  wireKeyboard();
+
+  function paint() {
+    if (S.finished) return;
+    const c = cur();
+    document.querySelector("[data-count]").textContent = `${S.k + 1} / ${playable.length}`;
+    document.querySelector("[data-prog]").style.width = (S.k / playable.length * 100) + "%";
+    document.querySelector("[data-staff]").innerHTML = songStaffSVG(song, lay, lay.noteLine[c], { cur: c, wrong: S.wrong, reveal: S.reveal });
+    const fb = document.querySelector("[data-fb]");
+    fb.textContent = S.feedback ? S.feedback.text : (S.k === 0 && !S.startT ? "Start when you're ready — play the purple note!" : "");
+    fb.style.color = S.feedback ? S.feedback.color : "var(--gray)";
+    const cb = document.querySelector("[data-chords]");
+    if (cb) cb.textContent = playPrefs.chords ? "👈 Left-hand chords: ON" : "👈 Left-hand chords: off";
+    document.querySelector("[data-hear]").textContent = S.demo ? "■ Stop" : "🔊 Hear it";
+  }
+  const isLeftHand = (n, target) => playPrefs.chords ? (n < target && n < 60) : n < melLow - 4;
+
+  function evalNow() {
+    if (S.finished || S.demo) return;
+    const i = cur(), t = song.notes[i];
+    const fresh = [...pressed]; pressed.clear();
+    const all = new Set([...fresh, ...input.held]);
+    const wrongs = fresh.filter(n => n !== t.m && !isLeftHand(n, t.m));
+    if (wrongs.length) return miss(wrongs[0]);
+    const hit = fresh.includes(t.m) || (S.waitingChord && all.has(t.m));
+    if (!hit) return;
+    const need = playPrefs.chords ? chordAt(i) : null;
+    if (need) {
+      const lh = [...all].filter(n => n < t.m && n < 60);
+      if (!chordMatches(CHORD_BY_SYMBOL[need], lh)) {
+        S.waitingChord = true;
+        S.feedback = { text: `Now add the ${need} chord in your left hand 👈`, color: "var(--purple)" };
+        return paint();
+      }
+    }
+    advance();
+  }
+  // Only notes where the chord letter is written need the chord played.
+  const chordAt = i => (song.notes[i].c && CHORD_BY_SYMBOL[song.notes[i].c]) ? song.notes[i].c : null;
+
+  function miss(n) {
+    const i = cur();
+    S.misses[i] = (S.misses[i] || 0) + 1; S.total++; S.tries++;
+    if (S.tries >= 2) S.reveal = true;
+    S.wrong = true;
+    S.feedback = { text: `Oops — that was ${PC[((n % 12) + 12) % 12]}. Try again!`, color: "var(--bad)" };
+    paint();
+  }
+  function advance() {
+    S.k++; S.tries = 0; S.reveal = false; S.wrong = false; S.waitingChord = false;
+    S.feedback = { text: ["Yes! ✨", "Nice!", "Great!", "👍"][S.k % 4], color: "var(--good)" };
+    if (S.k >= playable.length) return finish();
+    paint();
+  }
+  function finish() {
+    S.finished = true;
+    const secs = S.startT ? Math.round((performance.now() - S.startT) / 1000) : 0;
+    const st = (data.songStats[song.id] ||= { runs: [], noteMisses: {} });
+    const prevBest = st.runs.length ? Math.min(...st.runs.map(r => r.misses)) : null;
+    st.runs.push({ date: Date.now(), secs, misses: S.total, chords: playPrefs.chords });
+    if (st.runs.length > 50) st.runs.splice(0, st.runs.length - 50);
+    for (const [i, c] of Object.entries(S.misses)) st.noteMisses[i] = (st.noteMisses[i] || 0) + c;
+    const acc = playable.length / (playable.length + S.total);
+    addSession("Play Along", song.title + (playPrefs.chords ? " · with LH chords" : ""), acc, null);
+    // Trouble spots: bar number + note letter (shown only after the song is done).
+    const spots = Object.entries(S.misses).map(([i, c]) => {
+      let beat = 0; for (let j = 0; j < +i; j++) beat += song.notes[j].d;
+      const sp = spell(song.notes[i].m);
+      return { bar: Math.floor(beat / song.time + 1e-9) + 1, name: LETTERS[sp.li] + (sp.sharp ? "♯" : ""), c };
+    }).sort((a, b) => b.c - a.c).slice(0, 5);
+    const stars = starsFor(acc), mmss = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`;
+    app.innerHTML = `<div class="row"><button class="link" data-back2>‹ Back</button><h2>${esc(song.title)}</h2></div>
+      <div class="center" style="margin-top:20px">
+        <h1>${S.total === 0 ? "Perfect! No mistakes! 🎉" : S.total <= 3 ? "Great playing! 🌟" : "You finished it! 💪"}</h1>
+        <div class="stars">${"⭐️".repeat(stars)}${"☆".repeat(3 - stars)}</div>
+        <h2>${S.total} mistake${S.total === 1 ? "" : "s"} · ${mmss}</h2>
+        ${prevBest != null ? `<p class="muted" style="font-size:20px">${S.total < prevBest ? "New best! Before: " + prevBest : "Best so far: " + Math.min(prevBest, S.total)} mistake${Math.min(prevBest, S.total) === 1 ? "" : "s"}</p>` : ""}
+        ${spots.length ? `<div class="form" style="display:inline-block;text-align:left;margin:10px auto"><b>Practice these spots:</b><br>${spots.map(p => `Bar ${p.bar} — the ${p.name} (${p.c} miss${p.c === 1 ? "" : "es"})`).join("<br>")}</div>` : ""}
+        <div class="row" style="justify-content:center;margin-top:16px"><button class="big" style="background:var(--orange)" data-again>Again!</button>
+        <button class="big" style="background:var(--purple)" data-done>Done</button></div></div>`;
+    on("[data-back2]", "click", () => show(back));
+    on("[data-done]", "click", () => show(back));
+    on("[data-again]", "click", () => show("play", song.id, back));
+  }
+
+  function stopDemo() { demoTimers.forEach(clearTimeout); demoTimers = []; Object.keys(voices).forEach(m => soundOff(+m)); S.demo = false; S.k = 0; paint(); }
+  function startDemo() {
+    S.demo = true; S.k = 0; S.feedback = { text: "Listen… 👂", color: "var(--purple)" }; paint();
+    const beatMs = 60000 / 92; let t = 300;
+    song.notes.forEach((n, i) => {
+      const at = t;
+      demoTimers.push(setTimeout(() => {
+        if (n.m != null) { S.k = playable.indexOf(i); paint(); soundOn(n.m); demoTimers.push(setTimeout(() => soundOff(n.m), n.d * beatMs * 0.9)); }
+      }, at));
+      t += n.d * beatMs;
+    });
+    demoTimers.push(setTimeout(() => { S.feedback = { text: "Your turn!", color: "var(--purple)" }; stopDemo(); }, t + 200));
+  }
+
+  input.onOn = n => {
+    if (S.finished || S.demo) return;
+    if (S.startT == null) S.startT = performance.now();
+    pressed.add(n);
+    if (!pending) { pending = true; later(() => { pending = false; evalNow(); }, 120); }
+  };
+  input.onOff = () => {};
+  on("[data-hear]", "click", () => { audio(); S.demo ? stopDemo() : startDemo(); });
+  on("[data-restart]", "click", () => show("play", song.id, back));
+  on("[data-chords]", "click", () => { playPrefs.chords = !playPrefs.chords; show("play", song.id, back); });
+  cleanup = () => { timeouts.forEach(clearTimeout); demoTimers.forEach(clearTimeout); Object.keys(voices).forEach(m => soundOff(+m)); };
+  paint();
+};
+
+/* ---------- Record a piece (grown-ups, step entry) ---------- */
+const DURS = [[0.5, "♪ eighth"], [1, "♩ quarter"], [1.5, "♩. dotted quarter"], [2, "half"], [3, "dotted half"], [4, "whole"]];
+screens.songEdit = (id) => {
+  const existing = id ? data.songs.find(s => s.id === id) : null;
+  const song = existing ? JSON.parse(JSON.stringify(existing)) : { id: "rec-" + uid(), title: "", key: "C", time: 4, clef: "treble", notes: [] };
+  const E = { dur: 1, chord: null };
+  const clefFor = notes => { const ms = notes.filter(n => n.m != null).map(n => n.m); return ms.length && median(ms) < 60 ? "bass" : "treble"; };
+
+  app.innerHTML = `<div class="row"><button class="link" data-cancel>‹ Parent area</button><h2>${existing ? "Edit piece" : "Record a piece"}</h2></div>
+    <div class="form">
+      <div class="row"><b>Title</b><input data-title value="${esc(song.title)}" placeholder="e.g. Shoo, Fly" style="max-width:340px">
+        <span class="spacer"></span><b>Time</b><span data-timechips></span><b>Key</b><span data-keychips></span></div>
+      <p class="muted" style="margin:10px 0 0">Pick a note length, then play the note (keyboard or screen piano). To add a chord letter, tap it <i>before</i> the note it sits over.
+        Enter the right-hand melody from the book.</p>
+    </div>
+    <div class="row"><b>Length:</b><span data-durchips></span></div>
+    <div class="row"><b>Chord:</b><span data-chordchips></span><span class="spacer"></span>
+      <button class="small" data-rest>Add rest</button><button class="small" data-undo>↶ Undo</button>
+      <button class="small" data-save style="background:var(--good);color:#fff">Save</button>
+      ${existing ? `<button class="small" data-delete style="color:var(--bad)">Delete</button>` : ""}</div>
+    <div data-beats class="muted" style="font-size:18px"></div>
+    <div data-preview style="background:#fff;border-radius:18px;padding:6px;max-height:34vh;overflow:auto"></div>
+    ${keyboardHTML(41, 79, true)}`;
+  wireKeyboard();
+
+  const chipRow = (vals, curV, attr, label = v => v) => vals.map(v => `<button class="chip ${v === curV ? "on" : ""}" style="font-size:17px;padding:8px 14px" data-${attr}="${v}">${label(v)}</button>`).join(" ");
+  function paint() {
+    document.querySelector("[data-timechips]").innerHTML = chipRow([4, 3], song.time, "time", v => v + "/4");
+    document.querySelector("[data-keychips]").innerHTML = chipRow(["C", "G"], song.key, "key");
+    document.querySelector("[data-durchips]").innerHTML = DURS.map(([d, l]) => `<button class="chip ${d === E.dur ? "on" : ""}" style="font-size:17px;padding:8px 14px" data-dur="${d}">${l}</button>`).join(" ");
+    document.querySelector("[data-chordchips]").innerHTML = ["none", "C", "F", "G", "G7", "D", "D7"].map(c =>
+      `<button class="chip ${(E.chord || "none") === c ? "on" : ""}" style="font-size:17px;padding:8px 14px" data-chord="${c}">${c}</button>`).join(" ");
+    song.clef = clefFor(song.notes);
+    const total = song.notes.reduce((a, n) => a + n.d, 0), bars = Math.floor(total / song.time + 1e-9), extra = +(total - bars * song.time).toFixed(2);
+    document.querySelector("[data-beats]").textContent = song.notes.length
+      ? `${song.notes.length} notes · ${bars} full bar${bars === 1 ? "" : "s"}${extra ? ` + ${extra} beat${extra === 1 ? "" : "s"}` : ""} · ${song.clef} clef`
+      : "No notes yet — play the first note.";
+    document.querySelector("[data-preview]").innerHTML = songAllSVG(song);
+    const pv = document.querySelector("[data-preview]"); pv.scrollTop = pv.scrollHeight;
+    on("[data-time]", "click", e => { song.time = +e.currentTarget.dataset.time; paint(); });
+    on("[data-key]", "click", e => { song.key = e.currentTarget.dataset.key; paint(); });
+    on("[data-dur]", "click", e => { E.dur = +e.currentTarget.dataset.dur; paint(); });
+    on("[data-chord]", "click", e => { const c = e.currentTarget.dataset.chord; E.chord = c === "none" ? null : c; paint(); });
+  }
+  const add = m => { const n = { m, d: E.dur }; if (E.chord && m != null) { n.c = E.chord; E.chord = null; } song.notes.push(n); paint(); }; // a chord tapped before a rest waits for the next note
+  input.onOn = n => add(n);
+  on("[data-rest]", "click", () => add(null));
+  on("[data-undo]", "click", () => { song.notes.pop(); paint(); });
+  on("[data-title]", "input", e => { song.title = e.currentTarget.value; });
+  on("[data-cancel]", "click", () => { if (!song.notes.length || confirm("Leave without saving?")) show("parent"); });
+  on("[data-save]", "click", () => {
+    if (!song.title.trim()) return alert("Give the piece a title first.");
+    if (!song.notes.some(n => n.m != null)) return alert("Play at least one note first.");
+    song.title = song.title.trim();
+    const i = data.songs.findIndex(s => s.id === song.id);
+    if (i >= 0) data.songs[i] = song; else data.songs.push(song);
+    // Link it to a matching assignment so it shows up in Today's Practice.
+    const a = data.assignments.find(a => !a.songId && norm(a.piece) === norm(song.title));
+    if (a) a.songId = song.id;
+    save(); show("parent");
+  });
+  on("[data-delete]", "click", () => {
+    if (!confirm(`Delete "${song.title}"? Its play history goes too.`)) return;
+    data.songs = data.songs.filter(s => s.id !== song.id); delete data.songStats[song.id];
+    data.assignments.forEach(a => { if (a.songId === song.id) delete a.songId; });
+    save(); show("parent");
+  });
+  paint();
+};
+const norm = t => String(t || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+
 /* ---------- Parent area ---------- */
 screens.parent = () => {
   const days = []; for (let i = 6; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i);
@@ -673,10 +1104,27 @@ screens.parent = () => {
         <td style="width:10%"><input data-f="pages" data-i="${i}" value="${esc(a.pages)}" placeholder="Pages"></td>
         <td><input data-f="cue" data-i="${i}" value="${esc(a.cue)}" placeholder="Teacher's cue"></td>
         <td style="width:70px"><input data-f="minutes" data-i="${i}" type="number" min="1" max="30" value="${a.minutes}"></td>
+        <td><select data-songfor="${i}"><option value="">no song</option>${allSongs().map(s => `<option value="${esc(s.id)}" ${a.songId === s.id ? "selected" : ""}>🎵 ${esc(s.title)}</option>`).join("")}</select></td>
         <td style="white-space:nowrap"><button class="small" data-up="${i}">↑</button> <button class="small" data-del="${i}">✕</button></td></tr>`).join("")}</table>
       <div class="row" style="margin-top:12px"><button class="small" data-add>+ Add piece</button>
-        <span class="muted">Changes save as you type. Columns: piece, book, pages, teacher's cue, goal minutes.</span></div>
+        <span class="muted">Changes save as you type. Columns: piece, book, pages, teacher's cue, goal minutes, Play Along song.</span></div>
     </div>
+    <div class="form"><h3>Play Along — pieces from her books</h3>
+      ${data.songs.length ? `<table>${data.songs.map(s => { const st = data.songStats[s.id];
+        return `<tr><td><b>${esc(s.title)}</b><br><span class="muted">${s.notes.length} notes · ${s.time}/4 · key of ${s.key}</span></td>
+          <td class="muted">${st && st.runs.length ? `${st.runs.length} plays · last ${st.runs[st.runs.length - 1].misses} mistakes` : "not played yet"}</td>
+          <td style="text-align:right"><button class="small" data-editsong="${esc(s.id)}">Edit</button></td></tr>`; }).join("")}</table>` : `<div class="muted">None yet.</div>`}
+      <div class="row" style="margin-top:12px"><button class="small" data-record style="background:var(--orange);color:#fff">+ Record a piece</button>
+        <span class="muted">Enter the right-hand melody from her book (and the teacher's chord letters). It then appears in Play Along.</span></div>
+    </div>
+    <div class="form"><h3>Play Along — trouble spots</h3>${(() => {
+      const rows = Object.entries(data.songStats).map(([id, st]) => ({ s: songById(id), st })).filter(r => r.s && r.st.runs.length);
+      return rows.length ? `<table><tr><th>Song</th><th>Plays</th><th>Last run</th><th>Most-missed notes</th></tr>${rows.map(({ s, st }) => {
+        const last = st.runs[st.runs.length - 1];
+        const worst = Object.entries(st.noteMisses).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([i, c]) => {
+          let beat = 0; for (let j = 0; j < +i; j++) beat += s.notes[j].d;
+          const sp = spell(s.notes[i].m); return `bar ${Math.floor(beat / s.time + 1e-9) + 1} ${LETTERS[sp.li]}${sp.sharp ? "♯" : ""} (${c})`; }).join(", ");
+        return `<tr><td>${esc(s.title)}</td><td>${st.runs.length}</td><td>${last.misses} mistakes · ${Math.floor(last.secs / 60)}:${String(last.secs % 60).padStart(2, "0")}</td><td class="muted">${worst || "–"}</td></tr>`; }).join("")}</table>` : `<div class="muted">Nothing yet.</div>`; })()}</div>
     <div class="form"><h3>Practice minutes, last 7 days</h3>
       <div class="bars">${days.map(d => `<div><span class="muted">${d.min}</span><i style="height:${Math.max(4, d.min / maxM * 100)}px"></i>${d.label}</div>`).join("")}</div></div>
     <div class="form"><h3>Note Reader — by note (weakest first)</h3>${table(notes)}
@@ -698,6 +1146,9 @@ screens.parent = () => {
   on("[data-up]", "click", e => { const i = +e.currentTarget.dataset.up; if (i > 0) { const as = data.assignments; [as[i-1], as[i]] = [as[i], as[i-1]]; save(); show("parent"); } });
   on("[data-del]", "click", e => { const i = +e.currentTarget.dataset.del; if (confirm(`Remove "${data.assignments[i].piece}"?`)) { data.assignments.splice(i, 1); save(); show("parent"); } });
   on("[data-add]", "click", () => { data.assignments.push(A("", "", "New piece", "")); save(); show("parent"); });
+  on("[data-songfor]", "change", e => { const a = data.assignments[+e.currentTarget.dataset.songfor]; a.songId = e.currentTarget.value || undefined; if (!a.songId) delete a.songId; save(); });
+  on("[data-record]", "click", () => show("songEdit"));
+  on("[data-editsong]", "click", e => show("songEdit", e.currentTarget.dataset.editsong));
   on("[data-name]", "input", e => { data.name = e.currentTarget.value || "Pianist"; save(); });
   on("[data-reset]", "click", () => { if (confirm("Clear accuracy and timing for notes and chords? Minutes, streak and stars are kept.")) { data.noteStats = {}; data.chordStats = {}; save(); show("parent"); } });
   on("[data-export]", "click", () => {
@@ -707,7 +1158,7 @@ screens.parent = () => {
   on("[data-import]", "click", () => {
     const txt = prompt("Paste a backup here. This replaces everything on this iPad.");
     if (!txt) return;
-    try { const d = JSON.parse(txt); if (!d.assignments) throw 0; data = d; save(); show("parent"); alert("Restored."); } catch (e) { alert("That doesn't look like a backup."); }
+    try { const d = JSON.parse(txt); if (!d.assignments) throw 0; data = d; upgrade(); save(); show("parent"); alert("Restored."); } catch (e) { alert("That doesn't look like a backup."); }
   });
 };
 
