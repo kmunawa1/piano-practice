@@ -252,7 +252,8 @@ function setupMIDI() {
     const hook = () => {
       const names = [];
       access.inputs.forEach(inp => {
-        if (/network/i.test(inp.name || "")) return;
+        // iPad's built-in network MIDI port ("Network Session 1", or just "Session 1") is not a keyboard.
+        if (/network|^session\b/i.test(inp.name || "")) return;
         if (inp.state === "connected") names.push(inp.name || "MIDI keyboard");
         inp.onmidimessage = e => {
           const [st, note, vel] = e.data, cmd = st & 0xf0;
